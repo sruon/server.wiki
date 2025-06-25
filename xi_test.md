@@ -1,4 +1,12 @@
 # Introduction
+## Terminology
+Some terms are used interchangeably but generally:
+- world: Understood to be the "FFXI World" but this can also refer to what LSB knows as the MapServer.
+- test suites: a collection of test cases, often (always?) equals to all the tests found in a given file
+- test cases: one set of steps and assertions that is part of a suite
+- client: The client in this context refers to the objects emulating the FFXI client. As if you had performed actions from an actual FFXI client.
+- player: Player refers to the actual FFXI character that is being used for testing. It can either refer to the CCharEntity or the wrapped CLuaBaseEntity
+
 ## Universal truths
 - Tests run one at a time, top to bottom when reading a file.
 - Simulation worlds are scoped to a file, and can optionally be scoped to each test. See [setup/teardown] section.
@@ -102,7 +110,7 @@ Use to prepare a clean isolated environment. This is the ****preferred way**** t
 
 Note that when building tests in this way, any step executed in a previous case may need to be repeated to get to the correct testable state.
 
-```
+```lua
 describe('Treasure Hunter', function()
     local client, player
 
@@ -137,7 +145,7 @@ end)
 ### Mixing both types
 It is possible to mix both ``setup`` and ``before_each`` blocks
 
-```
+```lua
 describe('THF', function()
     local client, player
 
@@ -147,7 +155,7 @@ describe('THF', function()
 
         player:changeJob(xi.job.THF)
         player:setLevel(75)
-    end
+    end)
 
     -- But clear the inventory and reequip a Thief's Knife before every case
     before_each(function()
@@ -168,3 +176,156 @@ Similar concepts can be applied in reverse for cleaning up after a test.
 - `after_each` will execute after every case
 - `teardown` will execute at the end of the current `define block.
 
+## Manipulating the world state
+The SimulationWorld class exposes various controls to modify the world state. It is available through the global `xi.test.world`
+
+### spawnPlayer({ zone? })
+Creates a new player character in the optionally given zone (default GM Home) and returns a client along with the player
+
+```lua
+describe('xi_test', function()
+    local client, player
+
+    setup(function()
+        client, player = xi.test.world:spawnPlayer()
+        -- Client is used to simulate FFXI client interactions
+        -- Player is the actual CLuaBaseEntity
+        player:setJob(xi.job.THF)
+    end)
+end)
+```
+
+### tick(count?) / tickEntity(CBaseEntity)
+Moves the world forward a certain amount of ticks (default 1). If using actions that only update world state on ticks, you will need to use it explicitely.
+
+`tick` will tick ALL entities, use `tickEventity(entity)` to tick only a given entity
+
+Note that ticking on its own does not meaningfully move the clock forward, see the next section for that.
+
+```lua
+describe('xi_test', function()
+    local client, player
+
+    setup(function()
+        client, player = xi.test.world:spawnPlayer()
+    end)
+
+    it('execute ticks', function()
+        xi.test.world:tick()             -- tick once
+        xi.test.world:tick(10)           -- tick 10 times
+        xi.test.world:tickEntity(player) -- Only tick the player
+    end)
+end)
+```
+
+### loadZone(zone)
+Explicitely ask the map server to load a given zone. In most cases it is not necessary as it is handled behind the scene when the player is moved across zones. 
+
+However during certain events teleporting the player to a different zone, the zone must be pre-loaded.
+
+```lua
+describe('xi_test', function()
+    local client, player
+
+    setup(function()
+        client, player = xi.test.world:spawnPlayer()
+    end)
+
+    it('teleports player to Hall of the Gods', function()
+        -- Upcoming CS will dump us in Hall of the Gods.
+        -- TODO: Figure out how we can smartly load it on demand.
+        xi.test.world:loadZone(xi.zone.HALL_OF_THE_GODS)
+
+        client:enterBcnmViaNpc("_513", xi.battlefield.id.CELESTIAL_NEXUS)
+        client:expectBcnmWin()
+
+        -- After the final cutscene, you appear in Hall of the Gods.
+        assert.equal(player:getZoneID(), xi.zone.HALL_OF_THE_GODS)
+    end)
+end)
+```
+
+### skipTime(seconds/table)
+Moves the server clock forward by the given amount. Either passed as seconds or as a table containing seconds/minutes/hours/days.
+
+Skipping time executes expired tasks automatically.
+
+```lua
+describe('xi_test', function()
+    local client, player
+
+    setup(function()
+        client, player = xi.test.world:spawnPlayer()
+    end)
+
+    it('can reuse items', function()
+        -- Some arbitrary charged item
+        local item = player:getItem(xxx)
+        client:useItem(player, item)
+        xi.test.world:tick()
+        -- Do some assertions here
+
+        -- Skip time forward by 30 seconds and try again
+        xi.test.world:skipTime(30)
+        client:useItem(player, item)
+        xi.test.world:tick()
+        -- Do some more assertions here
+    end)
+end)
+```
+
+## Assertions
+Beyond the built-in Lua assert, [luassert exposes various helpers](https://lunarmodules.github.io/busted/#asserts) for easy human readable assertions
+
+Expected values come first, followed by the value being asserted.
+```lua
+describe('xi_test', function()
+    local client, player
+
+    setup(function()
+        client, player = xi.test.world:spawnPlayer()
+    end)
+
+    it('asserts all the things', function()
+        assert.is_true(true)
+        assert.is.not_true("Yes")
+        assert.is.truthy("Yes")
+        assert.is_false(false)
+        assert.is.not_false(nil)
+        assert.is.falsy(nil)
+        assert.are.same(expected, obj)
+    end)
+end)
+```
+
+Certain LSB specific assertions are built-in and detailed in the `scripts/tests/assertions` folder
+```lua
+describe('xi_test', function()
+    local client, player
+
+    setup(function()
+        client, player = xi.test.world:spawnPlayer()
+    end)
+
+    it('asserts all the things', function()
+        -- Certain assertions exist on the player directly
+        assert.player(player).has.item(xi.item.XXX)
+        assert.player(player).has.ki(xi.ki.XXX)
+        assert.player(player).has.modifier(xi.mod.XXX)
+
+        -- Some are nested below intermediary objects
+        assert.player(player).quest(xi.questLog.XXX, xi.quest.id.XXX)
+            .has.status(xi.questStatus.QUEST_ACCEPTED)
+    end)
+end)
+```
+
+```shell
+scripts/tests/suites\systems\quest_interaction.lua:27: Expected quest to have status (string) 'QUEST_COMPLETED (2)', but found (string) 'QUEST_ACCEPTED (1)'.
+
+
+stack traceback:
+	scripts/tests/suites\systems\quest_interaction.lua:27: in function <scripts/tests/suites\systems\quest_interaction.lua:22>
+
+[  FAILED  ] scripts/tests/suites\systems\quest_interaction.lua:22: [IF] Quest: The Pickpocket should accept the quest (0.00 ms)
+```
