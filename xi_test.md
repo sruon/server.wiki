@@ -333,6 +333,14 @@ xi.test.world:seed() -- PRNG gets a new seed
 math.random(1000)    -- Who knows!
 ```
 
+### setRegionOwner(region, nation)
+Sets the region to be controlled by the given nation.
+
+```lua
+-- TODO: This should be on world directly
+xi.test.world.simulation:setRegionControl(xi.region.XXX, xi.nation.WINDURST)
+```
+
 ## Simulating client interactions
 The SimulationClient class exposes controls to emulate actual client interactions. This works by injecting crafted packets into their dedicated handlers.
 Note that this skips all sort of session validation (MapServer::recv_parse) and may have odd behavior due to that fact.
