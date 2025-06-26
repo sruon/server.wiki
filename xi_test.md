@@ -16,6 +16,7 @@ Some terms are used interchangeably but generally:
 ## Limitations
 - Multi-process tests are not yet supported. It is not possible to spawn players in a way that emulates them being on different `xi_map` processes.
   - This effectively means systems relying on ZMQ communication for their processing cannot be reliably tested at this time.
+- It is not yet possible to force the random engine to a specific seed.
 
 # Getting Started
 
