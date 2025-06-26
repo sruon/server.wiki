@@ -74,12 +74,39 @@ describe('CBaseEntity', function()
 end)
 ```
 
+### Tagging tests
+You may optionally specify one or more tags in the test name. These can be used to selectively include or exclude tests when running xi_test.
+
+```lua
+describe('Tagged tests', function()
+  describe('', function()
+    it('is very #long #ci', function()
+    end)
+
+    it('magic related #magic', function()
+    end)
+  end)
+end)
+```
+
+By default, both tests would be run but by passing special arguments to xi_test they could be filtered for inclusion/exclusive.
+
+```shell
+# Will run every tests except those tagged with #long
+xi_test --exclude long
+
+# Will run only tests tagged with #magic
+xi_test --include magic
+```
+
+Arguments can be mixed in different ways, described in the "Arguments" section of this document.
+
 ## Designing a good test
 Before writing any code, think about _what_ you are attempting to test and how you will go about it. 
 
 The framework is flexible enough to allow testing in various ways:
-- 1. By simulating a FFXI client emitting packets to the server
-- 2. By making use of existing Lua bindings and performing assertions
+1. By simulating a FFXI client emitting packets to the server
+2. By making use of existing Lua bindings and performing assertions
 
 As an example if you wanted to test the magic system, you could either test against the Lua-based functions (using #2) or emulate a client casting Stone. 
 
