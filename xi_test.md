@@ -72,6 +72,7 @@ describe('CBaseEntity', function()
 end)
 ```
 
+# Testing guide
 ## Setup / Teardown
 It is possible to define setup / teardown steps in a test suite.
 
