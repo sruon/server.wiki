@@ -72,6 +72,21 @@ describe('CBaseEntity', function()
 end)
 ```
 
+## Designing a good test
+Before writing any code, think about _what_ you are attempting to test and how you will go about it. 
+
+The framework is flexible enough to allow testing in various ways:
+- 1. By simulating a FFXI client emitting packets to the server
+- 2. By making use of existing Lua bindings and performing assertions
+
+As an example if you wanted to test the magic system, you could either test against the Lua-based functions (using #2) or emulate a client casting Stone. 
+
+Generally, testing using client emulation is going to be the preferred way but intricate systems will benefit from also testing directly the inner functions.
+
+Reusing the magic system example, given the amount of calculations and parameters that go into calculating the final value, it would be saner to test directly each function than to rely on a simulated Stone cast.
+
+Keep in mind that a few good tests are better than a lot of noisy tests.
+
 # Testing guide
 ## Setup / Teardown
 It is possible to define setup / teardown steps in a test suite.
