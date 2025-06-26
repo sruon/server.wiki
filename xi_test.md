@@ -23,6 +23,7 @@ Some terms are used interchangeably but generally:
 ## Directory structure
 
 Tests must be located in ``scripts/tests/suites``, if possible nested in the appropriate folders pertaining to their kind.
+
 Create subfolders as needed so that individual test files remain relatively short.
 
 Examples:
