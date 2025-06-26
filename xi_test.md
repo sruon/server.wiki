@@ -1,4 +1,5 @@
 # Introduction
+
 ## Terminology
 Some terms are used interchangeably but generally:
 - world: Understood to be the "FFXI World" but this can also refer to what LSB knows as the MapServer.
@@ -77,7 +78,7 @@ It is possible to define setup / teardown steps in a test suite.
 Setup and teardown either run once, or for every test case depending on how they have been defined.
 
 ### Run once for current suite
-Use ``setup()`` to prepare an environment where each test case either does not strictly care about sharing state, or when designing test cases that build on the previous cases. Assertions can be performed in the block.
+Use `setup()` to prepare an environment where each test case either does not strictly care about sharing state, or when designing test cases that build on the previous cases. Assertions can be performed in the block.
 
 Examples:
 - Testing a mob properties, where the mob entity is not mutated during the test
@@ -274,6 +275,54 @@ describe('xi_test', function()
 end)
 ```
 
+## Simulating client interactions
+The SimulationClient class exposes controls to emulate actual client interactions. This works by injecting crafted packets into their dedicated handlers.
+Note that this skips all sort of session validation (MapServer::recv_parse) and may have odd behavior due to that fact.
+
+### gotoZone(zone)
+
+Ensures the server loads the zone, updates the session state for zoning and sends a 0x0A packet. Player will be immediately put into any valid onZoneIn event/cutscene.
+
+```lua
+client:gotoZone(xi.zone.RABAO)
+```
+
+### sendPacket(packet)
+Sends an arbitrary crafted packet. Use PacketBuilder to make a new packet.
+
+```lua
+-- Create a new action packet that triggers a NPC
+local packet = PacketBuilder:new(0x1A)
+packet:setU16(0x08, target:getTargID())
+packet:setU8(0x0A, 0x00) -- Trigger
+
+client:sendPacket(packet)
+```
+
+### useSpell / useWeaponskill / useAbility / changeTarget / rangedAttack
+Sends crafted action packets.
+```lua
+client:useSpell(target, xi.spell.DIA)
+```
+
+### useItem(target, itemSlotId, itemStorageId)
+Sends a crafted item usage packet
+```lua
+client:useItem(player, itemSlot, xi.inv.INVENTORY)
+```
+
+### tradeNpc(npcName/ID, itemsTable, expectedEvent?)
+Teleports to the given NPC, trades the items and optionally waits for an event to be executed.
+```lua
+client:tradeNpc('Esca', { xi.item.EAGLE_BUTTON }, { eventId = 121 })
+```
+
+### expectEvent() / eventFinish() / eventUpdate()
+Expect given event, then emits the appropriate packets responses.
+
+### inviteParty() / formAlliance() / acceptPartyInvite()
+Emits crafted packets to form parties.
+
 ## Assertions
 Beyond the built-in Lua assert, [luassert exposes various helpers](https://lunarmodules.github.io/busted/#asserts) for easy human readable assertions
 
@@ -329,3 +378,9 @@ stack traceback:
 
 [  FAILED  ] scripts/tests/suites\systems\quest_interaction.lua:22: [IF] Quest: The Pickpocket should accept the quest (0.00 ms)
 ```
+
+## Mocks
+
+## Spies
+
+## Testing private members
