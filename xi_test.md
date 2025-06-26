@@ -12,11 +12,11 @@ Some terms are used interchangeably but generally:
 - Tests run one at a time, top to bottom when reading a file.
 - Simulation worlds are scoped to a file, and can optionally be scoped to each test. See [setup/teardown] section.
 - Each test is sandboxed and does not impact other tests.
+- Each test get a different PRNG seed
 
 ## Limitations
 - Multi-process tests are not yet supported. It is not possible to spawn players in a way that emulates them being on different `xi_map` processes.
   - This effectively means systems relying on ZMQ communication for their processing cannot be reliably tested at this time.
-- It is not yet possible to force the random engine to a specific seed.
 
 # Getting Started
 
@@ -318,6 +318,19 @@ describe('xi_test', function()
         -- Do some more assertions here
     end)
 end)
+```
+
+### setSeed(seed) / seed()
+Sets the PRNG seed to a provided value, allowing deterministic random values for testing.
+
+The seed is forcibly reset between tests.
+
+```lua
+xi.test.world:setSeed(1)
+math.random(1000)    -- First random will return 134
+
+xi.test.world:seed() -- PRNG gets a new seed
+math.random(1000)    -- Who knows!
 ```
 
 ## Simulating client interactions
