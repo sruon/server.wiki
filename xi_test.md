@@ -445,8 +445,37 @@ stack traceback:
 [  FAILED  ] scripts/tests/suites\systems\quest_interaction.lua:22: [IF] Quest: The Pickpocket should accept the quest (0.00 ms)
 ```
 
-## Mocks
-
 ## Spies
+
+[Spies](https://lunarmodules.github.io/busted/#spies-mocks-stubs) allow the observation of specific functions, in order to assert if they were called during a test case, with the expected arguments and that they returned the expected values.
+
+```lua
+-- Boilerplate left out
+describe('xi.spells.damage.calculateDayAndWeather', function()
+  local player, client = ...
+  local mob = ...
+
+  it('increases damage with matching weather', function()
+    -- Create a new spy and temporarily replace the global
+    -- The global is automatically reverted when the case ends
+    xi.spells.damage.calculateDayAndWeather = spy.new(xi.spells.damage.calculateDayAndWeather)
+    player:setMod(xi.mod.FORCE_EARTH_DWBONUS, 1)
+    player:setWeather(xi.weather.SAND_STORM)
+    
+    -- This sends a packet.
+    client:useSpell(mob, xi.magic.spell.STONE)
+
+    
+    -- Assert that the function was called. Optional parameter specify count.
+    assert.spy(xi.spells.damage.calculateDayAndWeather).was.called()
+    
+    -- Assert that the function returned 1.25
+    assert.spy(xi.spells.damage.calculateDayAndWeather).returned_with(1.25)
+
+    -- Parameters can also be asserted
+    assert.spy(xi.spells.damage.calculateDayAndWeather).was.called_with(xxx, xi.magic.spell.STONE, false)
+  end)
+end)
+```
 
 ## Testing private members
