@@ -11,26 +11,25 @@ Some terms are used interchangeably but generally:
 ## Universal truths
 - Tests run one at a time, top to bottom when reading a file.
 - Simulation worlds are scoped to a file, and can optionally be scoped to each test. See [setup/teardown] section.
-- Each test is sandboxed and does not impact other tests.
 - Each test get a different PRNG seed
 
 ## Limitations
 - Multi-process tests are not yet supported. It is not possible to spawn players in a way that emulates them being on different `xi_map` processes.
-  - This effectively means systems relying on ZMQ communication for their processing cannot be reliably tested at this time.
+- World messages are not yet processed
 
 # Getting Started
 
 ## Directory structure
 
-Tests must be located in ``scripts/tests/suites``, if possible nested in the appropriate folders pertaining to their kind.
+Tests must be located in `scripts/tests/suites`, if possible nested in the appropriate folders pertaining to their kind.
 
 Create subfolders as needed so that individual test files remain relatively short.
 
 Examples:
-- scripts/tests/suites/missions/cop.lua
-- scripts/tests/suites/jobs/brd.lua
-- scripts/tests/suites/systems/magic/immunobreak.lua
-- scripts/tests/suites/systems/magic/magicburst.lua
+- `scripts/tests/suites/missions/cop.lua`
+- `scripts/tests/suites/jobs/brd.lua`
+- `scripts/tests/suites/systems/magic/immunobreak.lua`
+- `scripts/tests/suites/systems/magic/magicburst.lua`
 
 ## Test structure
 
@@ -45,11 +44,11 @@ describe('True', function()
 end)
 ```
 
-describe blocks can be nested to provide a human-readable delineation between different tests, or to support different setup/teardowns for each blocks.
+`describe` blocks can be nested to provide a human-readable delineation between different tests, or to support different `setup/teardowns` for each blocks.
 
 ## Test names
 
-Test names are a concatenation of each describe block. Care should be taken to ensure the resulting fully qualified name is an intelligible English sentence that conveys the right amount of context.
+Test names are a concatenation of each `describe` block. Care should be taken to ensure the resulting fully qualified name is an intelligible English sentence that conveys the right amount of context.
 
 ```lua
 describe('Magic burst', function()
@@ -75,7 +74,7 @@ end)
 ```
 
 ### Tagging tests
-You may optionally specify one or more tags in the test name. These can be used to selectively include or exclude tests when running xi_test.
+You may optionally specify one or more tags in the test name. These can be used to selectively include or exclude tests when running `xi_test`.
 
 ```lua
 describe('Tagged tests', function()
@@ -89,14 +88,14 @@ describe('Tagged tests', function()
 end)
 ```
 
-By default, both tests would be run but by passing special arguments to xi_test they could be filtered for inclusion/exclusive.
+By default, both tests would be run but by passing special arguments to `xi_test` they could be filtered for inclusion/exclusive.
 
 ```shell
 # Will run every tests except those tagged with #long
-xi_test --exclude long
+xi_test --exclude-tags long
 
 # Will run only tests tagged with #magic
-xi_test --include magic
+xi_test --tags magic
 ```
 
 Arguments can be mixed in different ways, described in the "Arguments" section of this document.
@@ -108,7 +107,7 @@ The framework is flexible enough to allow testing in various ways:
 1. By simulating a FFXI client emitting packets to the server
 2. By making use of existing Lua bindings and performing assertions
 
-As an example if you wanted to test the magic system, you could either test against the Lua-based functions (using #2) or emulate a client casting Stone. 
+As an example if you wanted to test the magic system, you could either test against the Lua functions or emulate a client casting Stone. 
 
 Generally, testing using client emulation is going to be the preferred way but intricate systems will benefit from also testing directly the inner functions.
 
@@ -118,9 +117,9 @@ Keep in mind that a few good tests are better than a lot of noisy tests.
 
 # Testing guide
 ## Setup / Teardown
-It is possible to define setup / teardown steps in a test suite.
+It is possible to define `setup` / `teardown` steps in a test suite.
 
-Setup and teardown either run once, or for every test case depending on how they have been defined.
+`setup` and `teardown` either run once, or for every test case depending on how they have been defined.
 
 ### Run once for current suite
 Use `setup()` to prepare an environment where each test case either does not strictly care about sharing state, or when designing test cases that build on the previous cases. Assertions can be performed in the block.
@@ -220,10 +219,10 @@ end)
 Similar concepts can be applied in reverse for cleaning up after a test.
 
 - `after_each` will execute after every case
-- `teardown` will execute at the end of the current `define block.
+- `teardown` will execute at the end of the current `define` block.
 
 ## Manipulating the world state
-The SimulationWorld class exposes various controls to modify the world state. It is available through the global `xi.test.world`
+The `SimulationWorld` class exposes various controls to modify the world state. It is available through the global `xi.test.world`
 
 ### spawnPlayer({ zone? })
 Creates a new player character in the optionally given zone (default GM Home) and returns a client along with the player
@@ -242,7 +241,7 @@ end)
 ```
 
 ### tick(count?) / tickEntity(CBaseEntity)
-Moves the world forward a certain amount of ticks (default 1). If using actions that only update world state on ticks, you will need to use it explicitely.
+Moves the world forward a certain amount of ticks (default 1). If using actions that only update world state on ticks, you will need to use it explicitly.
 
 `tick` will tick ALL entities, use `tickEventity(entity)` to tick only a given entity
 
@@ -265,7 +264,7 @@ end)
 ```
 
 ### loadZone(zone)
-Explicitely ask the map server to load a given zone. In most cases it is not necessary as it is handled behind the scene when the player is moved across zones. 
+Explicitly ask the map server to load a given zone. In most cases it is not necessary as it is handled behind the scene when the player is moved across zones. 
 
 However during certain events teleporting the player to a different zone, the zone must be pre-loaded.
 
@@ -436,13 +435,7 @@ end)
 ```
 
 ```shell
-scripts/tests/suites\systems\quest_interaction.lua:27: Expected quest to have status (string) 'QUEST_COMPLETED (2)', but found (string) 'QUEST_ACCEPTED (1)'.
-
-
-stack traceback:
-	scripts/tests/suites\systems\quest_interaction.lua:27: in function <scripts/tests/suites\systems\quest_interaction.lua:22>
-
-[  FAILED  ] scripts/tests/suites\systems\quest_interaction.lua:22: [IF] Quest: The Pickpocket should accept the quest (0.00 ms)
+quest_interaction.lua:27: Expected quest to have status (string) 'QUEST_COMPLETED (2)', but found (string) 'QUEST_ACCEPTED (1)'.
 ```
 
 ## Observing functions parameters, results
@@ -512,5 +505,4 @@ describe('xi.effects.protect', function()
         -- Anything after this block will use the original function
     end)
 end)
-
 ```
