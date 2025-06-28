@@ -1,16 +1,12 @@
 # Introduction
 
-## Terminology
-Some terms are used interchangeably but generally:
-- world: Understood to be the "FFXI World" but this can also refer to what LSB knows as the MapServer.
-- test suites: a collection of test cases, often (always?) equals to all the tests found in a given file
-- test cases: one set of steps and assertions that is part of a suite
-- client: The client in this context refers to the objects emulating the FFXI client. As if you had performed actions from an actual FFXI client.
-- player: Player refers to the actual FFXI character that is being used for testing. It can either refer to the CCharEntity or the wrapped CLuaBaseEntity
+xi_test embeds the equivalent of a fully functional xi_map server and executes various tests defined in the `scripts/tests` folder. 
+
+Helpers are available to simulate client interactions as if they had come from an actual FFXI client.
 
 ## Universal truths
 - Tests run one at a time, top to bottom when reading a file.
-- Simulation worlds are scoped to a file, and can optionally be scoped to each test. See [setup/teardown] section.
+- Simulation worlds are scoped to a file, and can optionally be scoped to each test.
 - Each test get a different PRNG seed
 
 ## Limitations
@@ -18,9 +14,284 @@ Some terms are used interchangeably but generally:
 - World messages are not yet processed
 
 # Getting Started
+## Building xi_test
+Follow the [Quick Start Guide](https://github.com/LandSandBoat/server/wiki/Quick-Start-Guide) to prepare all dependencies and build the binaries.
+
+`xi_test` expects the same requirements as a fully functioning `xi_map`, namely a working database with tables imported. You will also need a working luajit executable in your path to build.
+
+### LuaJIT on Windows
+In a Powershell terminal, use the following command:
+
+```
+winget install --id=DEVCOM.LuaJIT  -e
+```
+
+Note that you may need to restart your session and/or computer for your environment `Path` variable to include the newly installed `luajit.exe`
+
+### LuaJIT on Debian/Ubuntu
+In a shell, use the following command:
+
+```
+sudo apt install luajit
+```
+
+### LuaJIT on MacOS
+If you use [homebrew](https://formulae.brew.sh/formula/luajit):
+
+```
+brew install luajit
+```
+
+## Executing xi_test
+### VSCode
+Several new launch targets should now show under your `Launch Configurations`
+
+![image](https://github.com/user-attachments/assets/05d5b2ab-27a0-4c3a-adf8-b1b5679ca445)
+
+### Visual Studio
+A new `xi_test` target should appear under `Run/Debug configurations`
+
+![image](https://github.com/user-attachments/assets/2f4eeb09-4047-4500-b688-38bd78c3653c)
+
+Note that this target has no argument by default and will fail on the first failing test and not continue.
+
+### Other
+In a terminal/shell/your IDE debug configuration, target the xi_test binary.
+
+```
+# Add arguments as needed
+./xi_test
+```
+
+## Arguments
+### --keep-going (default false)
+`xi_test` fails fast by default. Using this flag lets all test proceed regardless of failures.
+
+```shell
+./xi_test --keep-going
+```
+
+### --runs (default 1)
+Specify the number of repeat that should occur.
+
+```shell
+./xi_test --runs 5
+```
+
+### --verbose (default false)
+Prints more detailed stack traces on failures.
+
+```shell
+./xi_test --verbose
+```
+
+### --tags (can be repeated) (default empty)
+Filter tests so only those with #tag are executed.
+
+```shell
+./xi_test --tags magic --tags ci --tags long
+# Will execute tests with either #magic #ci or #long tag
+```
+
+### --exclude-tags (can be repeated) (default empty)
+Opposite of --tags
+
+```shell
+./xi_test --exclude-tags long
+# Will execute all tests except those tagged with #long
+```
+
+### --filter (can be repeated) (default empty)
+Filter tests so only those containing the filtered string will be executed
+
+```shell
+./xi_test --filter BST
+# Will execute any test whose name contains BST
+```
+
+### --filter-out (can be repeated) (default empty)
+Opposite of --filter
+
+```shell
+./xi_test --filter-out SMN
+# Will execute all tests except those containing SMN
+```
+
+### --root (default scripts/tests)
+Sets the root of test scripts.
+
+```shell
+./xi_test --root myamazingtests/
+# Will execute all tests founds in this folder
+```
+
+### --name (default empty)
+Execute tests matching EXACTLY this name.
+```shell
+./xi_test --name 'BRD can use Pianissimo'
+# Will execute only the test whose name is 'BRD can use Pianissimo'
+```
+
+### --output (default term)
+Selects an output format. Valid choices are 'term' (gtest style output on terminal) or junit (for CI processing). Note that `junit` output file cannot be specified at this time and defaults to `xi_test.xml`
+
+```shell
+./xi_test --output junit
+```
+
+## Output formats
+### term (gtest)
+`--output term` (default behavior) will produce a colorized `gtest` style output
+
+```shell
+[==========] Running tests from scanned files.
+[----------] Global test environment setup.
+
+[----------] Running tests from scripts/tests/suites\systems\magic\weather.lua
+[ RUN      ] scripts/tests/suites\systems\magic\weather.lua:29: xi.spells damage calculateDayAndWeather does not increase damage without matching weather
+[       OK ] scripts/tests/suites\systems\magic\weather.lua:29: xi.spells damage calculateDayAndWeather does not increase damage without matching weather (0.00 ms)
+[----------] 1 test from scripts/tests/suites\systems\magic\weather.lua (750.00 ms total)
+
+[----------] Global test environment teardown.
+[==========] 1 test from 20 test files ran. (781.00 ms total)
+[  PASSED  ] 1 test.
+```
+
+Note that `xi_map` logs are only printed on test failures.
+
+```shell
+[==========] Running tests from scanned files.
+[----------] Global test environment setup.
+
+[----------] Running tests from scripts/tests/suites\missions\rotz.lua
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:16: Zilart Missions ZM1 to ZM3 should complete ZM1 - The New Frontier
+[       OK ] scripts/tests/suites\missions\rotz.lua:16: Zilart Missions ZM1 to ZM3 should complete ZM1 - The New Frontier (125.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:27: Zilart Missions ZM1 to ZM3 should complete ZM2 - Welcome T'Norg
+[       OK ] scripts/tests/suites\missions\rotz.lua:27: Zilart Missions ZM1 to ZM3 should complete ZM2 - Welcome T'Norg (16.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:36: Zilart Missions ZM1 to ZM3 should complete ZM3 - Kazham's Chieftainess
+[       OK ] scripts/tests/suites\missions\rotz.lua:36: Zilart Missions ZM1 to ZM3 should complete ZM3 - Kazham's Chieftainess (125.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:49: Zilart Missions ZM4 - The Temple of Uggalepih should complete the Sacrificial Chamber battle
+[       OK ] scripts/tests/suites\missions\rotz.lua:49: Zilart Missions ZM4 - The Temple of Uggalepih should complete the Sacrificial Chamber battle (219.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:73: Zilart Missions ZM5 - Headstone Pilgrimage should collect Water fragment
+[       OK ] scripts/tests/suites\missions\rotz.lua:73: Zilart Missions ZM5 - Headstone Pilgrimage should collect Water fragment (375.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:81: Zilart Missions ZM5 - Headstone Pilgrimage should collect Ice fragment
+[       OK ] scripts/tests/suites\missions\rotz.lua:81: Zilart Missions ZM5 - Headstone Pilgrimage should collect Ice fragment (266.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:89: Zilart Missions ZM5 - Headstone Pilgrimage should collect Earth fragment
+[       OK ] scripts/tests/suites\missions\rotz.lua:89: Zilart Missions ZM5 - Headstone Pilgrimage should collect Earth fragment (516.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:97: Zilart Missions ZM5 - Headstone Pilgrimage should collect Fire fragment by defeating Tipha and Carthi
+[       OK ] scripts/tests/suites\missions\rotz.lua:97: Zilart Missions ZM5 - Headstone Pilgrimage should collect Fire fragment by defeating Tipha and Carthi (640.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:122: Zilart Missions ZM5 - Headstone Pilgrimage should collect Wind fragment by defeating Axesarion
+[       OK ] scripts/tests/suites\missions\rotz.lua:122: Zilart Missions ZM5 - Headstone Pilgrimage should collect Wind fragment by defeating Axesarion (766.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:142: Zilart Missions ZM5 - Headstone Pilgrimage should collect Lightning fragment by defeating Legendary and Ancient Weapons
+[       OK ] scripts/tests/suites\missions\rotz.lua:142: Zilart Missions ZM5 - Headstone Pilgrimage should collect Lightning fragment by defeating Legendary and Ancient Weapons (687.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:167: Zilart Missions ZM5 - Headstone Pilgrimage should collect Light fragment by defeating Doomed Pilgrims
+[       OK ] scripts/tests/suites\missions\rotz.lua:167: Zilart Missions ZM5 - Headstone Pilgrimage should collect Light fragment by defeating Doomed Pilgrims (969.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:187: Zilart Missions ZM5 - Headstone Pilgrimage should complete the mission after collecting all fragments
+[       OK ] scripts/tests/suites\missions\rotz.lua:187: Zilart Missions ZM5 - Headstone Pilgrimage should complete the mission after collecting all fragments (0.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:193: Zilart Missions ZM6 and ZM7 - Chamber of Oracles should complete Through the Quicksand Caves and The Chamber of Oracles
+[       OK ] scripts/tests/suites\missions\rotz.lua:193: Zilart Missions ZM6 and ZM7 - Chamber of Oracles should complete Through the Quicksand Caves and The Chamber of Oracles (906.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:243: Zilart Missions ZM8 - Return to Delkfutt's Tower should defeat Archduke Kam'lanaut
+.\scripts/tests/simulation_client.lua:152: Not currently in an event, expected: 32000
+
+stack traceback:
+	.\scripts/tests/simulation_client.lua:152: in function 'sendEventPacket'
+	.\scripts/tests/simulation_client.lua:214: in function 'eventUpdate'
+	.\scripts/tests/simulation_client.lua:189: in function 'expectEvent'
+	.\scripts/tests/simulation_client.lua:69: in function 'trigger'
+	.\scripts/tests/simulation_client.lua:291: in function 'gotoAndTriggerEntity'
+	.\scripts/tests/simulation_client.lua:371: in function 'enterBcnmViaNpc'
+	...
+	.../GitHub/lsb/build/luarocks/share/lua/5.1/busted\core.lua:190: in function 'safe'
+	.../GitHub/lsb/build/luarocks/share/lua/5.1/busted\core.lua:326: in function 'execute'
+	...GitHub/lsb/build/luarocks/share/lua/5.1/busted\block.lua:155: in function 'execute'
+	.../GitHub/lsb/build/luarocks/share/lua/5.1/busted/init.lua:7: in function 'executor'
+	.../GitHub/lsb/build/luarocks/share/lua/5.1/busted\core.lua:326: in function <.../GitHub/lsb/build/luarocks/share/lua/5.1/busted\core.lua:326>
+
+Logs for test should defeat Archduke Kam'lanaut
+
+[23:28:39][warn][ CLuaBaseEntity::addMission:7894] Lua::addMission: player has a current mission (3)
+[23:28:39][debu][     CLuaSimClient::gotoZone:242] Going to zoneId: 179
+[23:28:39][warn][          zoneutils::GetZone:112] Invalid zone requested: 179
+[23:28:39][debu][     CLuaSimClient::gotoZone:246] Zone is not currently loaded, loading it now
+[23:28:39][debu][    Async::setThreadpoolSize:109] Setting async thread pool size to 31
+[23:28:39][info][        zoneutils::LoadZones:751] Loading 1 zones
+[23:28:39][debu][                  Async::wait:86] Waiting for async 2 tasks to complete on 31 workers
+[23:28:39][debu][                  Async::wait:95] All async tasks completed
+[23:28:39][info][      zoneutils::LoadNPCList:275] Loading NPCs
+[23:28:39][debu][                  Async::wait:86] Waiting for async 1 tasks to complete on 31 workers
+[23:28:39][debu][                  Async::wait:95] All async tasks completed
+[23:28:39][info][      zoneutils::LoadNPCList:367] Loading NPC scripts
+[23:28:39][info][      zoneutils::LoadMOBList:397] Loading Mobs
+[23:28:39][debu][                  Async::wait:86] Waiting for async 1 tasks to complete on 31 workers
+[23:28:39][debu][                  Async::wait:95] All async tasks completed
+[23:28:39][info][      zoneutils::LoadMOBList:646] Loading Mob scripts
+[23:28:40][debu][    Async::setThreadpoolSize:109] Setting async thread pool size to 1
+[23:28:40][debu][      IPCClient::sendMessage:107] Sending message: CharZone
+[23:28:40][debu][ntities::DecreaseZoneCounter:589] CZone:: Chamber_of_Oracles DecreaseZoneCounter <0> T20000000
+[23:28:40][debu][LuaSimClient::sendZonePackets:89] Destroying PChar and reloading
+[23:28:40][debu][LuaSimClient::sendZonePackets:95] Sending login packet
+[23:28:40][debu][LuaSimClient::sendBasicPacket:60] C2S Packet 0x00A
+[23:28:40][debu][     CZoneEntities::InsertPC:225] CZone:: Stellar_Fulcrum IncreaseZoneCounter <1> T20000000
+[23:28:40][debu][uaSimClient::sendZonePackets:103] Ticking once to process zone in
+[23:28:40][debu][        CLuaSimulation::tick:111] Ticking world
+[23:28:40][debu][        CLuaSimulation::tick:114] Moving clock offset forward and executing tasks
+[23:28:40][debu][ldHandler::HandleBattlefields:79] [CBattlefieldHandler]HandleBattlefields cleaned up Battlefield through_the_quicksand_caves
+[23:28:40][debu][        CLuaSimulation::tick:119] Ticking clients
+[23:28:40][debu][         CLuaSimClient::tick:175] Ticking client
+[23:28:40][debu][        CLuaSimulation::tick:125] Executing tasks
+[23:28:40][debu][        CLuaSimulation::tick:111] Ticking world
+[23:28:40][debu][        CLuaSimulation::tick:114] Moving clock offset forward and executing tasks
+[23:28:40][debu][        CLuaSimulation::tick:119] Ticking clients
+[23:28:40][debu][         CLuaSimClient::tick:175] Ticking client
+[23:28:40][debu][        CLuaSimulation::tick:125] Executing tasks
+[23:28:40][info][                   lua_print:216] Sending event finish packet for event ID: 0
+[23:28:40][debu][LuaSimClient::sendBasicPacket:60] C2S Packet 0x05B
+[23:28:40][debu][LuaSimClient::sendBasicPacket:60] C2S Packet 0x01A
+[23:28:40][info][                   lua_print:216] Sending event update packet for event ID: 32000
+[  FAILED  ] scripts/tests/suites\missions\rotz.lua:243: Zilart Missions ZM8 - Return to Delkfutt's Tower should defeat Archduke Kam'lanaut (797.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:261: Zilart Missions ZM9 to ZM13 should complete ZM9 - Ro'Maeve
+[       OK ] scripts/tests/suites\missions\rotz.lua:261: Zilart Missions ZM9 to ZM13 should complete ZM9 - Ro'Maeve (32.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:270: Zilart Missions ZM9 to ZM13 should complete ZM10 - The Temple of Desolation
+[       OK ] scripts/tests/suites\missions\rotz.lua:270: Zilart Missions ZM9 to ZM13 should complete ZM10 - The Temple of Desolation (750.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:280: Zilart Missions ZM9 to ZM13 should complete ZM11 - The Hall of the Gods
+[       OK ] scripts/tests/suites\missions\rotz.lua:280: Zilart Missions ZM9 to ZM13 should complete ZM11 - The Hall of the Gods (15.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:290: Zilart Missions ZM9 to ZM13 should complete ZM12 - The Mithra and the Crystal
+[       OK ] scripts/tests/suites\missions\rotz.lua:290: Zilart Missions ZM9 to ZM13 should complete ZM12 - The Mithra and the Crystal (2063.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:317: Zilart Missions ZM9 to ZM13 should complete ZM13 - The Gate of the Gods
+[       OK ] scripts/tests/suites\missions\rotz.lua:317: Zilart Missions ZM9 to ZM13 should complete ZM13 - The Gate of the Gods (1234.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:337: Zilart Missions ZM14 - Ark Angels via Divine Might should complete Divine Might battle
+[       OK ] scripts/tests/suites\missions\rotz.lua:337: Zilart Missions ZM14 - Ark Angels via Divine Might should complete Divine Might battle (2750.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:363: Zilart Missions ZM15 to ZM17 - Final Missions should complete ZM15 - The Sealed Shrine
+[       OK ] scripts/tests/suites\missions\rotz.lua:363: Zilart Missions ZM15 to ZM17 - Final Missions should complete ZM15 - The Sealed Shrine (1234.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:380: Zilart Missions ZM15 to ZM17 - Final Missions should complete ZM16 - The Celestial Nexus
+[       OK ] scripts/tests/suites\missions\rotz.lua:380: Zilart Missions ZM15 to ZM17 - Final Missions should complete ZM16 - The Celestial Nexus (1297.00 ms)
+[ RUN      ] scripts/tests/suites\missions\rotz.lua:411: Zilart Missions ZM15 to ZM17 - Final Missions should complete ZM17 - Awakening
+[       OK ] scripts/tests/suites\missions\rotz.lua:411: Zilart Missions ZM15 to ZM17 - Final Missions should complete ZM17 - Awakening (1250.00 ms)
+[----------] 23 tests from scripts/tests/suites\missions\rotz.lua (17594.00 ms total)
+
+[----------] Global test environment teardown.
+[==========] 23 tests from 20 test files ran. (17610.00 ms total)
+[  PASSED  ] 22 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] scripts/tests/suites\missions\rotz.lua:243: Zilart Missions ZM8 - Return to Delkfutt's Tower should defeat Archduke Kam'lanaut
+
+ 1 FAILED TEST
+```
+
+### junit
+`--output junit` will produce a JUnit XML file.
+
+A `xi_test.xml` file will be created at the end of the run, next to the `xi_test` binary.
+
+```
+<testsuites errors='0' tests='1' skip='0' time='1.13' failures='0'>
+	<testsuite errors='0' time='1.13' name='Run 1 of 1' skip='0' timestamp='2025-06-27T23:18:41' tests='1' failures='0'>
+		<testcase classname='scripts/tests/suites\jobs.bst_lua:11' time='0.39' name='BST charmed mobs uncharms upon zoning'/>
+	</testsuite>
+</testsuites>
+```
 
 ## Directory structure
-
 Tests must be located in `scripts/tests/suites`, if possible nested in the appropriate folders pertaining to their kind.
 
 Create subfolders as needed so that individual test files remain relatively short.
