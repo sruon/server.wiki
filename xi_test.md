@@ -1,6 +1,6 @@
 # Introduction
 
-xi_test embeds the equivalent of a fully functional xi_map server and executes various tests defined in the `scripts/tests` folder. 
+`xi_test` embeds the equivalent of a fully functional `xi_map` server and executes various tests defined in the `scripts/tests` folder. 
 
 Helpers are available to simulate client interactions as if they had come from an actual FFXI client.
 
@@ -17,7 +17,7 @@ Helpers are available to simulate client interactions as if they had come from a
 ## Building xi_test
 Follow the [Quick Start Guide](https://github.com/LandSandBoat/server/wiki/Quick-Start-Guide) to prepare all dependencies and build the binaries.
 
-`xi_test` expects the same requirements as a fully functioning `xi_map`, namely a working database with tables imported. You will also need a working luajit executable in your path to build.
+`xi_test` expects the same requirements as a fully functioning `xi_map`, namely a working database with tables imported. You will also need a working `luajit` executable in your path to build.
 
 ### LuaJIT on Windows
 In a Powershell terminal, use the following command:
