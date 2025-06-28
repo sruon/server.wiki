@@ -445,9 +445,9 @@ stack traceback:
 [  FAILED  ] scripts/tests/suites\systems\quest_interaction.lua:22: [IF] Quest: The Pickpocket should accept the quest (0.00 ms)
 ```
 
-## Spies
+## Observing functions parameters, results
 
-[Spies](https://lunarmodules.github.io/busted/#spies-mocks-stubs) allow the observation of specific functions, in order to assert if they were called during a test case, with the expected arguments and that they returned the expected values.
+[Spies](https://lunarmodules.github.io/busted/#spies-mocks-stubs) allow the observation of specified functions, in order to assert if they were called during a test case, with the expected arguments and that they returned the expected values.
 
 ```lua
 -- Boilerplate left out
@@ -478,4 +478,39 @@ describe('xi.spells.damage.calculateDayAndWeather', function()
 end)
 ```
 
-## Testing private members
+## Replacing a global function (mock/patch)
+Given the nature of the `xi` god object, simply replacing the appropriate table entry with a new function will allow the execution of your code, to say, force a specific result to be returned. The original function must be replaced when done executing your test case, else it risks leaking to other tests.
+
+An helper is provided to perform a function replacement during the execution of your test case
+
+```lua
+local utils = require('scripts/tests/utils')
+
+-- Boilerplate left out
+local fakeEffectGain = function(target, effect)
+  target:addMod(xi.mod.DEF, 666)
+end
+
+describe('xi.effects.protect', function()
+    it('can be mocked to grant 666 DEF', function()
+        local existingDef = player:getStat(xi.mod.DEF)
+
+        -- table where the function is located, name of the key in table, replacement func, test code
+        utils.mock(xi.effects.protect, 'onEffectGain', fakeEffectGain, function(mockedFn)
+            -- This sends an actual spellcast packet
+            client:useSpell(player, xi.magic.spell.PROTECT)
+
+            -- Wait for the spell to finish casting
+            xi.test.world:skipTime(3)
+
+            assert.is.equal(existingDef + 666, player:getStat(xi.mod.DEF))
+
+            -- mockedFn is a luassert.assert.spy
+            mockedFn.was.called()
+        end)
+
+        -- Anything after this block will use the original function
+    end)
+end)
+
+```
